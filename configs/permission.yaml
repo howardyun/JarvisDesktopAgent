@@ -1,0 +1,10 @@
+permissions:
+  default_policy: ask
+  allow_read_paths:
+    - .
+  deny_write_paths:
+    - .git
+  high_risk_actions:
+    - shell.execute
+    - desktop.control
+    - browser.navigate_external

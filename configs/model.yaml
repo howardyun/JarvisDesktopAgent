@@ -1,0 +1,7 @@
+models:
+  planner:
+    provider: openai
+    name: gpt-4.1
+  vision:
+    provider: openai
+    name: gpt-4.1-mini

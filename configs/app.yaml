@@ -1,0 +1,7 @@
+app:
+  name: Jarvis Desktop Agent
+  environment: development
+  host: 127.0.0.1
+  port: 8765
+  cors_origins:
+    - http://localhost:5173
