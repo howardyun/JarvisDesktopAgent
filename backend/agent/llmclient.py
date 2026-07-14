@@ -26,22 +26,38 @@ class LlmClient:
         base_url: str | None = None,
         timeout: int | None = None,
     ) -> None:
-        self.model = model or os.getenv("LLM_MODEL_ID") or os.getenv("OPENAI_MODEL")
-        api_key = api_key or os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
-        base_url = base_url or os.getenv("LLM_BASE_URL") or os.getenv("OPENAI_BASE_URL")
-        timeout = timeout or int(os.getenv("LLM_TIMEOUT", "60"))
+        self.model = (
+            model
+            or os.getenv("DEEPSEEK_MODEL")
+            or os.getenv("LLM_MODEL_ID")
+            or "deepseek-chat"
+        )
+        api_key_resolved = (
+            api_key
+            or os.getenv("DEEPSEEK_API_KEY")
+            or os.getenv("LLM_API_KEY")
+            or ""
+        )
+        base_url_resolved = (
+            base_url
+            or os.getenv("DEEPSEEK_BASE_URL")
+            or os.getenv("LLM_BASE_URL")
+            or ""
+        )
+        timeout_resolved = timeout or int(os.getenv("LLM_TIMEOUT", "60"))
 
-        if not self.model:
-            raise ValueError("LLM model is required. Set LLM_MODEL_ID or OPENAI_MODEL.")
-        if not api_key:
-            raise ValueError("LLM API key is required. Set LLM_API_KEY or OPENAI_API_KEY.")
+        if not api_key_resolved:
+            raise ValueError(
+                "API key is required. Set DEEPSEEK_API_KEY in .env "
+                "(or LLM_API_KEY / OPENAI_API_KEY)."
+            )
 
         client_kwargs: dict[str, Any] = {
-            "api_key": api_key,
-            "timeout": timeout,
+            "api_key": api_key_resolved,
+            "timeout": timeout_resolved,
         }
-        if base_url:
-            client_kwargs["base_url"] = base_url
+        if base_url_resolved:
+            client_kwargs["base_url"] = base_url_resolved
 
         self.client = OpenAI(**client_kwargs)
 

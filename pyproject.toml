@@ -1,6 +1,6 @@
 [project]
 name = "jarvis-desktop-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Desktop agent scaffold with observation, planning, tools, memory, and permissions."
 readme = "README.md"
 requires-python = ">=3.10"

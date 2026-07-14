@@ -1,7 +1,15 @@
+# Model configuration
+
 models:
-  planner:
-    provider: openai
-    name: gpt-4.1
+  # Primary chat model (DeepSeek via OpenAI-compatible API)
+  chat:
+    provider: deepseek
+    name: deepseek-chat
+    base_url: https://api.deepseek.com
+    max_tokens: 4096
+    temperature: 0.7
+
+  # Vision / image understanding (future)
   vision:
-    provider: openai
-    name: gpt-4.1-mini
+    provider: deepseek
+    name: deepseek-chat
