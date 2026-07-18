@@ -19,3 +19,4 @@ data/temp/*
 !data/memory/.gitkeep
 !data/logs/.gitkeep
 !data/temp/.gitkeep
+desktop/.vite/

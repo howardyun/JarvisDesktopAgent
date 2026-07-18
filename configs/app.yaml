@@ -8,15 +8,12 @@ app:
     - http://localhost:8765
 
 capture:
-  target_fps: 30
+  target_fps: 20
   max_dimension: 1920
-  monitor_index: 0
+  monitor_index: 1         # MSS: 1 = primary monitor (cross-platform)
 
 ocr:
   min_confidence: 0.5
-  languages:
-    - ch_sim
-    - en
 
 llm:
   model: deepseek-chat

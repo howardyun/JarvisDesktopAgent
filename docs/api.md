@@ -1,6 +1,7 @@
 # Jarvis Desktop Agent — API Reference
 
-Version: v0.2
+Version: v0.3
+Cross-platform: Windows / macOS / Linux
 Base URL: `http://127.0.0.1:8765`
 
 ## WebSocket Endpoints (primary)

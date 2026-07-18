@@ -1,8 +1,10 @@
 """Run the observer pipeline (screen capture + OCR) as a standalone process.
 
 The observer connects to the backend via WebSocket at ws://127.0.0.1:8765/ws/agent
-so OCR frames are pushed to the API server, which caches them for LLM context
-and broadcasts to frontend clients.
+so OCR frames are pushed to the API server, cached for LLM context,
+and broadcast to frontend clients.
+
+Cross-platform: Windows, macOS, Linux (requires MSS + pywinctl + RapidOCR).
 
 Usage:  python scripts/run_observer.py
 """
@@ -25,7 +27,7 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
     stream=sys.stdout,
 )
-for lib in ("asyncio", "websockets", "easyocr"):
+for lib in ("asyncio", "websockets"):
     logging.getLogger(lib).setLevel(logging.WARNING)
 
 from backend.observer.orchestrator import ObserverOrchestrator
@@ -38,7 +40,7 @@ def main() -> None:
     config = load_config(str(ROOT / "configs" / "app.yaml"))
 
     orchestrator = ObserverOrchestrator(
-        target_fps=config.get("capture", {}).get("target_fps", 30),
+        target_fps=config.get("capture", {}).get("target_fps", 20),
         max_dimension=config.get("capture", {}).get("max_dimension", 1920),
         ocr_min_confidence=config.get("ocr", {}).get("min_confidence", 0.5),
         backend_ws_url=f"ws://{config.get('app', {}).get('host', '127.0.0.1')}:{config.get('app', {}).get('port', 8765)}/ws/agent",
@@ -59,13 +61,13 @@ def main() -> None:
 
     orchestrator.start()
     logger.info(
-        "Observer running — FPS: target=%d, OCR: confidence>=%.1f",
-        config.get("capture", {}).get("target_fps", 30),
+        "Observer running — FPS: target=%d, OCR: confidence>=%.1f (cross-platform)",
+        config.get("capture", {}).get("target_fps", 20),
         config.get("ocr", {}).get("min_confidence", 0.5),
     )
 
     try:
-        stop_event.wait()  # blocks until shutdown() calls stop_event.set()
+        stop_event.wait()
     except KeyboardInterrupt:
         pass
     finally:

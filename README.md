@@ -1,9 +1,9 @@
 # Jarvis Desktop Agent
 
-Local desktop AI agent — real-time screen capture + OCR + DeepSeek LLM with a React chat interface.
+Cross-platform desktop AI agent — real-time screen capture + OCR + DeepSeek LLM with a React chat interface.
 
 ```
-[Screen] → DXGI Capture → EasyOCR → SQLite History → WebSocket → Backend
+[Screen] → MSS Capture → RapidOCR → SQLite History → WebSocket → Backend
                                                               ├── /ws/agent  (OCR ingest)
                                                               ├── /ws/chat   (streaming AI)
                                                               └── Serve React frontend
@@ -11,19 +11,28 @@ Local desktop AI agent — real-time screen capture + OCR + DeepSeek LLM with a 
 
 ## Features
 
-- **DXGI Screen Capture** — 4K@30FPS via BetterCam, <10ms latency
-- **OCR Text Recognition** — EasyOCR (GPU accelerated), Chinese + English
+- **Cross-platform Screen Capture** — MSS (X11/Quartz/GDI), 20 FPS, auto-downsample
+- **Lightweight OCR** — RapidOCR (ONNX Runtime, ~15 MB), CPU-only, Chinese + English
 - **DeepSeek AI Chat** — Streaming token responses with screen context + activity timeline
 - **Screen History DB** — SQLite time-series storage, 15-min time-window queries
 - **Agent Runtime** — Plan → Route → Respond graph with permission gating
 - **React Chat UI** — Dark theme, message bubbles, streaming text, live OCR sidebar, TailwindCSS
 
+## Platform Support
+
+| Feature | Windows | macOS | Linux |
+|---------|---------|-------|-------|
+| Screen Capture | MSS (GDI) | MSS (Quartz) | MSS (X11) |
+| Window Tracking | pywinctl (Win32) | pywinctl (Cocoa) | pywinctl (X11) |
+| OCR | RapidOCR (ONNX) | RapidOCR (ONNX) | RapidOCR (ONNX) |
+| LLM | DeepSeek API | DeepSeek API | DeepSeek API |
+
 ## Quick Start
 
 ### 1. Install Dependencies
 
-```powershell
-# Python
+```bash
+# Python (Windows / macOS / Linux)
 pip install -r requirements.txt
 
 # Frontend
@@ -202,7 +211,7 @@ Edit `configs/app.yaml`:
 
 ```yaml
 capture:
-  target_fps: 30
+  target_fps: 20
   max_dimension: 1920       # 4K→1080p downsample
 
 ocr:
@@ -222,11 +231,13 @@ memory:
 
 | Stage | Method | Latency |
 |-------|--------|---------|
-| Capture | BetterCam DXGI | ~8ms |
+| Capture | MSS (cross-platform) | ~50ms |
 | Downsample | OpenCV (4K→1080p) | ~2ms |
-| OCR | EasyOCR (GPU) | ~200ms |
+| OCR | RapidOCR (ONNX, CPU) | ~500ms |
 | LLM first token | DeepSeek stream | ~500ms |
 | WS transport | Local WebSocket | ~5ms |
+
+> Note: MSS latency varies by platform (Windows GDI is fastest). RapidOCR runs on CPU only; latency scales with screen text density.
 
 ## License
 

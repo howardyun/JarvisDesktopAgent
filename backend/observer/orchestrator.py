@@ -1,8 +1,9 @@
-"""Observer orchestrator — runs capture + OCR pipeline in background threads.
+"""Cross-platform observer orchestrator.
 
-The Demo Agent plumbing: a CaptureThread and a ProcessingThread share a ring
-buffer and push OCR frames to a WebSocket relay.  This module provides a
-single-process version that hooks into the JarvisDesktopAgent architecture.
+Orchestrates capture -> OCR -> DB -> WebSocket using MSS, RapidOCR,
+and pywinctl -- all platform-agnostic libraries.
+
+Pipeline: CaptureThread -> frame_buffer (deque[2]) -> OCR -> WS relay.
 """
 
 from __future__ import annotations
@@ -10,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import queue
 import threading
 import time
 from collections import deque
@@ -23,26 +23,20 @@ from backend.observer.window_tracker import WindowTracker
 
 logger = logging.getLogger("jarvis.observer")
 
-# Jarvis self-window detection keywords
 _SELF_WINDOW_KEYWORDS = [
     "Jarvis", "localhost:5173", "127.0.0.1:8765",
     "Jarvis Backend", "Jarvis AI Agent",
 ]
 
+_TEXT_CHANGE_THRESHOLD = 0.90
+
 
 class ObserverOrchestrator:
-    """Runs the screen capture + OCR pipeline in a background thread.
-
-    Frames flow:  CaptureThread → frame_buffer (deque[2]) → OCR → WebSocket relay.
-
-    A reference WebSocket connection is maintained so OCR results are pushed to
-    the backend server, which broadcasts them to frontend clients and caches
-    the latest screen context for LLM use.
-    """
+    """Runs capture + OCR in background, pushing frames to WebSocket."""
 
     def __init__(
         self,
-        target_fps: int = 30,
+        target_fps: int = 20,
         max_dimension: int = 1920,
         ocr_min_confidence: float = 0.5,
         backend_ws_url: str = "ws://127.0.0.1:8765/ws/agent",
@@ -63,9 +57,9 @@ class ObserverOrchestrator:
         self._screen_buffer = ScreenBuffer()
         self._backend_ws_url = backend_ws_url
 
-        # Stats
         self._ocr_latency_ms: float = 0.0
         self._last_saved_text: str = ""
+        self._last_window_title: str = ""
 
     @property
     def ocr_latency(self) -> float:
@@ -78,9 +72,11 @@ class ObserverOrchestrator:
     def start(self) -> None:
         self._ocr.load()
         self._capture.start()
-        self._thread = threading.Thread(target=self._run, name="ObserverThread", daemon=True)
+        self._thread = threading.Thread(
+            target=self._run, name="ObserverThread", daemon=True
+        )
         self._thread.start()
-        logger.info("Observer orchestrator started")
+        logger.info("Observer orchestrator started (cross-platform)")
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -89,8 +85,6 @@ class ObserverOrchestrator:
         self._capture.join(timeout=0.5)
         if self._thread:
             self._thread.join(timeout)
-
-    # ── Background loop ─────────────────────────────────────
 
     def _run(self) -> None:
         loop = asyncio.new_event_loop()
@@ -110,7 +104,11 @@ class ObserverOrchestrator:
             if ws is None:
                 try:
                     ws = await asyncio.wait_for(
-                        websockets.connect(self._backend_ws_url, ping_interval=10, ping_timeout=5),
+                        websockets.connect(
+                            self._backend_ws_url,
+                            ping_interval=10,
+                            ping_timeout=5,
+                        ),
                         timeout=5.0,
                     )
                     logger.info("Observer WS connected: %s", self._backend_ws_url)
@@ -139,12 +137,10 @@ class ObserverOrchestrator:
         window_info = self._window.current_window()
         full_text = "\n".join(b.get("text", "") for b in text_blocks)
 
-        # Write to DB (deduplicated, self-filtered)
         if full_text and not self._is_self(window_info.get("window_title", "")):
-            if self._should_save(full_text):
+            if self._should_save(full_text, window_info.get("window_title", "")):
                 self._save_to_db(window_info, full_text)
 
-        # Push to WebSocket
         payload = {
             "type": "frame_ocr",
             "timestamp": latest["timestamp"],
@@ -155,11 +151,12 @@ class ObserverOrchestrator:
             **window_info,
         }
         try:
-            await asyncio.wait_for(ws.send(json.dumps(payload, ensure_ascii=False)), timeout=2.0)
+            await asyncio.wait_for(
+                ws.send(json.dumps(payload, ensure_ascii=False)), timeout=2.0
+            )
         except asyncio.TimeoutError:
             pass
 
-        # Update ScreenBuffer for agent observation
         self._screen_buffer.add(ScreenFrame(
             timestamp=latest["timestamp"],
             image_path="",
@@ -168,18 +165,20 @@ class ObserverOrchestrator:
 
         await asyncio.sleep(0.001)
 
-    # ── Helpers ──────────────────────────────────────────────
-
     def _is_self(self, title: str) -> bool:
         for kw in _SELF_WINDOW_KEYWORDS:
             if kw.lower() in title.lower():
                 return True
         return False
 
-    def _should_save(self, text: str) -> bool:
-        if _similarity(text, self._last_saved_text) >= 0.90:
+    def _should_save(self, ocr_text: str, window_title: str) -> bool:
+        if window_title != self._last_window_title:
+            self._last_window_title = window_title
+            self._last_saved_text = ocr_text
+            return True
+        if _similarity(ocr_text, self._last_saved_text) >= _TEXT_CHANGE_THRESHOLD:
             return False
-        self._last_saved_text = text
+        self._last_saved_text = ocr_text
         return True
 
     def _save_to_db(self, window_info: dict, ocr_text: str) -> None:

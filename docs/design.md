@@ -4,12 +4,12 @@ Jarvis Desktop Agent is organized around four layers:
 
 ## 1. Observer Layer (`backend/observer/`)
 
-Continuous desktop monitoring:
-- **ScreenCapture** — DXGI capture via BetterCam (4K@30FPS, <10ms)
-- **OcrExtractor** — EasyOCR text extraction (GPU accelerated, Chinese + English)
-- **WindowTracker** — Windows API foreground window detection
+Continuous desktop monitoring (cross-platform: Windows / macOS / Linux):
+- **ScreenCapture** — Screen capture via MSS (X11/Quartz/GDI), 20 FPS, BGR output
+- **OcrExtractor** — RapidOCR text extraction (ONNX Runtime, ~15 MB model, CPU)
+- **WindowTracker** — Foreground window detection via pywinctl
 - **ScreenBuffer** — Rolling deque of recent frames
-- **Orchestrator** — Background thread that runs the full pipeline and pushes results to backend via WebSocket
+- **Orchestrator** — Background thread that runs capture→OCR→DB→WebSocket
 
 ## 2. Memory Layer (`backend/memory/`)
 
@@ -54,4 +54,5 @@ Capture → OCR → DB             /ws/agent ← frame_ocr       /ws/chat ↔ ch
 - **Streaming-first** — All user-facing responses use token-level streaming for low perceived latency
 - **Context-rich prompts** — System prompts always include live OCR + activity timeline
 - **Permission gating** — Tool execution requires risk evaluation; high-risk actions pause for user approval
+- **Cross-platform** — MSS + pywinctl + RapidOCR work on Windows, macOS, and Linux
 - **Local-first** — Everything runs on-device; only LLM calls go to the cloud
